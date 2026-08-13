@@ -1,0 +1,172 @@
+<div class="cover-letter-container animate-fade-in">
+  <!-- Top Banner / Sticky Action Bar -->
+  <div class="header-action-bar glass-panel">
+    <div class="header-info">
+      <h1><i class="fa-solid fa-envelope-open-text text-purple"></i> AI Cover Letter Generator</h1>
+      <p>Tailor a professional cover letter specifically matching your active profile to any job description.</p>
+    </div>
+    <div class="action-buttons" *ngIf="coverLetterHtml()">
+      <button class="btn btn-primary" (click)="downloadPdf()" [disabled]="downloading()">
+        <span *ngIf="downloading()"><i class="fa-solid fa-circle-notch fa-spin"></i> Downloading...</span>
+        <span *ngIf="!downloading()"><i class="fa-solid fa-file-pdf"></i> Download PDF Letter</span>
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loadingProfile()" class="loading-state glass-panel">
+    <i class="fa-solid fa-circle-notch fa-spin spinner"></i>
+    <p>Loading your career profile...</p>
+  </div>
+
+  <div *ngIf="!loadingProfile()" class="workspace-grid">
+    <!-- LEFT PANEL: Job Description Input & URL Scraper -->
+    <div class="control-panel glass-panel">
+      <h2 class="panel-title"><i class="fa-solid fa-briefcase text-blue"></i> Target Job Details</h2>
+      
+      <!-- Scraper input group -->
+      <div class="form-group">
+        <label class="form-label">Import Job Description from URL</label>
+        <div class="scrape-input-wrapper">
+          <input type="text" 
+                 class="form-control scrape-input" 
+                 [(ngModel)]="jdUrlInput" 
+                 placeholder="Paste job post link (LinkedIn, Indeed, etc.)...">
+          <button class="btn btn-secondary btn-scrape" (click)="fetchScrapedJd()" [disabled]="scrapingJd()">
+            <span *ngIf="scrapingJd()"><i class="fa-solid fa-circle-notch fa-spin"></i></span>
+            <span *ngIf="!scrapingJd()"><i class="fa-solid fa-wand-magic-sparkles"></i> Scrape</span>
+          </button>
+        </div>
+        <p class="field-tip">Gemini will bypass cookie notices, navigation menus, and clean the text dynamically.</p>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Job Description Text (Required)</label>
+        <textarea class="form-control jd-textarea" 
+                  [(ngModel)]="jdInput" 
+                  placeholder="Paste the core responsibilities and requirements of the target role here..."
+                  rows="12"></textarea>
+      </div>
+
+      <div class="action-trigger" style="margin-top: 20px;">
+        <button class="btn btn-primary btn-generate" (click)="generateCoverLetter()" [disabled]="generating()">
+          <span *ngIf="generating()"><i class="fa-solid fa-circle-notch fa-spin"></i> Writing Letter...</span>
+          <span *ngIf="!generating()"><i class="fa-solid fa-feather-pointed"></i> Write Cover Letter with Gemini</span>
+        </button>
+      </div>
+
+      <div *ngIf="errorMessage()" class="error-notice">
+        <i class="fa-solid fa-circle-exclamation"></i> {{ errorMessage() }}
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Cover Letter Preview / Live Interactive Editor -->
+    <div class="preview-panel glass-panel">
+      <div class="preview-header">
+        <h2 class="panel-title" style="margin-bottom: 0;"><i class="fa-solid fa-eye text-green"></i> Document Preview</h2>
+        <span class="edit-pill" *ngIf="coverLetterHtml()"><i class="fa-solid fa-pen"></i> Click text below to edit inline</span>
+      </div>
+
+      <div class="preview-workspace">
+        <!-- Default State when no cover letter is loaded -->
+        <div *ngIf="!coverLetterHtml() && !generating()" class="empty-preview">
+          <i class="fa-regular fa-file-word preview-placeholder-icon"></i>
+          <h3>No Cover Letter Generated</h3>
+          <p>Scrape a URL or paste a job description on the left, then click "Write Cover Letter" to generate a tailored document.</p>
+        </div>
+
+        <!-- Generating Loader Overlay -->
+        <div *ngIf="generating()" class="preview-loader">
+          <i class="fa-solid fa-circle-notch fa-spin loading-spinner"></i>
+          <h3>AI Tailoring in Progress</h3>
+          <p>Analyzing your active profile skills, experience highlights, and aligning them with the target role responsibilities...</p>
+        </div>
+
+        <!-- Rich Text Formatting Toolbar -->
+        <div *ngIf="coverLetterHtml() && !generating()" class="editor-toolbar no-print">
+          <div class="toolbar-group">
+            <button class="toolbar-btn" (click)="execFormat('bold')" title="Bold (Ctrl+B)">
+              <i class="fa-solid fa-bold"></i>
+            </button>
+            <button class="toolbar-btn" (click)="execFormat('italic')" title="Italic (Ctrl+I)">
+              <i class="fa-solid fa-italic"></i>
+            </button>
+            <button class="toolbar-btn" (click)="execFormat('underline')" title="Underline (Ctrl+U)">
+              <i class="fa-solid fa-underline"></i>
+            </button>
+            <button class="toolbar-btn" (click)="execFormat('strikeThrough')" title="Strikethrough">
+              <i class="fa-solid fa-strikethrough"></i>
+            </button>
+          </div>
+          <div class="toolbar-divider"></div>
+          <div class="toolbar-group">
+            <button class="toolbar-btn" (click)="execFormat('insertUnorderedList')" title="Bullet List">
+              <i class="fa-solid fa-list-ul"></i>
+            </button>
+            <button class="toolbar-btn" (click)="execFormat('insertOrderedList')" title="Numbered List">
+              <i class="fa-solid fa-list-ol"></i>
+            </button>
+          </div>
+          <div class="toolbar-divider"></div>
+          <div class="toolbar-group">
+            <button class="toolbar-btn" (click)="execFormat('justifyLeft')" title="Align Left">
+              <i class="fa-solid fa-align-left"></i>
+            </button>
+            <button class="toolbar-btn" (click)="execFormat('justifyCenter')" title="Align Center">
+              <i class="fa-solid fa-align-center"></i>
+            </button>
+            <button class="toolbar-btn" (click)="execFormat('justifyRight')" title="Align Right">
+              <i class="fa-solid fa-align-right"></i>
+            </button>
+          </div>
+          <div class="toolbar-divider"></div>
+          <div class="toolbar-group">
+            <button class="toolbar-btn" (click)="execFormat('undo')" title="Undo (Ctrl+Z)">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+            <button class="toolbar-btn" (click)="execFormat('redo')" title="Redo (Ctrl+Y)">
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <button class="toolbar-btn text-red" (click)="execFormat('removeFormat')" title="Clear Formatting">
+              <i class="fa-solid fa-eraser"></i>
+            </button>
+          </div>
+          <div class="toolbar-divider"></div>
+          <div class="toolbar-group">
+            <button class="toolbar-btn" (click)="insertLink()" title="Insert Link">
+              <i class="fa-solid fa-link"></i>
+            </button>
+            <button class="toolbar-btn" (click)="insertDate()" title="Insert Date">
+              <i class="fa-regular fa-calendar-plus"></i>
+            </button>
+          </div>
+          <div class="toolbar-divider"></div>
+          <div class="toolbar-group">
+            <button class="toolbar-btn" (click)="changeCase('upper')" title="UPPERCASE" style="font-size: 0.7rem; font-weight: bold; padding: 0.2rem 0.4rem; border: 1px solid rgba(255,255,255,0.1);">
+              A&rarr;B
+            </button>
+            <button class="toolbar-btn" (click)="changeCase('lower')" title="lowercase" style="font-size: 0.7rem; font-weight: bold; padding: 0.2rem 0.4rem; border: 1px solid rgba(255,255,255,0.1);">
+              a&rarr;b
+            </button>
+            <button class="toolbar-btn" (click)="changeCase('title')" title="Title Case" style="font-size: 0.7rem; font-weight: bold; padding: 0.2rem 0.4rem; border: 1px solid rgba(255,255,255,0.1);">
+              Ab
+            </button>
+          </div>
+          <div class="toolbar-divider"></div>
+          <div class="toolbar-group">
+            <span class="symbol-badge" (click)="insertSymbol('•')" title="Insert bullet">•</span>
+            <span class="symbol-badge" (click)="insertSymbol('|')" title="Insert divider">|</span>
+            <span class="symbol-badge" (click)="insertSymbol('✓')" title="Insert checkmark">✓</span>
+            <span class="symbol-badge" (click)="insertSymbol('✉')" title="Insert envelope">✉</span>
+            <span class="symbol-badge" (click)="insertSymbol('☎')" title="Insert telephone">☎</span>
+            <span class="symbol-badge" (click)="insertSymbol('🔗')" title="Insert link chain">🔗</span>
+          </div>
+        </div>
+
+        <!-- Sandbox Preview Iframe -->
+        <iframe #previewIframe 
+                [style.display]="coverLetterHtml() ? 'block' : 'none'"
+                class="document-iframe"></iframe>
+      </div>
+    </div>
+  </div>
+</div>

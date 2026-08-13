@@ -1,0 +1,445 @@
+<div class="profile-container animate-fade-in">
+  <!-- Top Banner / Sticky Action Bar -->
+  <div class="header-action-bar glass-panel">
+    <div class="header-info">
+      <h1><i class="fa-solid fa-user-gear text-purple"></i> My Resume Base Data</h1>
+      <p>Fill in your standard career details. We will use this information as the source data when cloning other resumes.</p>
+    </div>
+    <div class="action-buttons">
+      <span *ngIf="saveMessage()" [ngClass]="{'toast-success': saveSuccess(), 'toast-error': !saveSuccess()}" class="save-toast">
+        <i class="fa-solid" [ngClass]="{'fa-circle-check': saveSuccess(), 'fa-circle-exclamation': !saveSuccess()}"></i>
+        {{ saveMessage() }}
+      </span>
+      <button class="btn btn-primary" (click)="saveProfile()" [disabled]="saving() || loading()">
+        <span *ngIf="saving()"><i class="fa-solid fa-circle-notch fa-spin"></i> Saving...</span>
+        <span *ngIf="!saving()"><i class="fa-solid fa-cloud-arrow-up"></i> Save Profile Data</span>
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loading()" class="loading-state glass-panel">
+    <i class="fa-solid fa-circle-notch fa-spin spinner"></i>
+    <p>Loading your career profile...</p>
+  </div>
+
+  <div *ngIf="!loading()" class="profile-form-grid">
+    <!-- LEFT PANEL: Personal & Summary & Skills -->
+    <div class="side-panel-column">
+      
+      <!-- 0. Profiles Manager -->
+      <div class="glass-panel form-card profiles-manager-card">
+        <h2 class="card-title"><i class="fa-solid fa-folder-open text-purple"></i> My Career Profiles</h2>
+        <p class="section-tip">Select a profile below to edit it. Click the radio button next to a profile to make it **Active** for resume cloner/preview.</p>
+        
+        <div class="profiles-list">
+          <div *ngFor="let pItem of profiles()" 
+               class="profile-item" 
+               [class.selected]="(pItem.profileId || pItem._id) === (profile.profileId || profile._id)"
+               (click)="selectProfile(pItem.profileId || pItem._id)">
+            <div class="profile-meta">
+              <input type="radio" 
+                     [checked]="pItem.isActive" 
+                     (click)="toggleActiveProfile(pItem.profileId || pItem._id, $event)" 
+                     title="Set as Active Profile"
+                     style="cursor: pointer; transform: scale(1.1); margin-right: 8px;">
+              <span class="profile-name">{{ pItem.profileName || 'Unnamed Profile' }}</span>
+              <span *ngIf="pItem.isActive" class="active-badge">Active</span>
+            </div>
+            
+            <button *ngIf="(pItem.profileId || pItem._id) !== 'default'" 
+                    class="btn btn-danger btn-icon-only btn-small"
+                    (click)="deleteProfile(pItem.profileId || pItem._id, $event)"
+                    title="Delete Profile">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="create-profile-group" style="margin-top: 15px; border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 15px;">
+          <label class="form-label" style="font-size: 0.85em; color: #94a3b8;">Create New Profile Variant</label>
+          <div class="flex-row-input" style="gap: 8px;">
+            <input type="text" class="form-control" [(ngModel)]="newProfileName" placeholder="e.g. Backend Specific" style="flex: 1; height: 36px; font-size: 0.9em;">
+            <button class="btn btn-primary" (click)="createNewProfile()" style="height: 36px; padding: 0 15px; font-size: 0.9em;">
+              <i class="fa-solid fa-plus"></i> Create
+            </button>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 1. Personal Info -->
+      <div class="glass-panel form-card">
+        <h2 class="card-title"><i class="fa-solid fa-address-card text-blue"></i> Personal Details</h2>
+        <div class="grid-2-col">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input type="text" class="form-control" [(ngModel)]="profile.personalInfo.fullName" placeholder="e.g. Alex Rivera">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" class="form-control" [(ngModel)]="profile.personalInfo.email" placeholder="alex@example.com">
+          </div>
+        </div>
+        <div class="grid-2-col">
+          <div class="form-group">
+            <label class="form-label">Phone Number</label>
+            <input type="text" class="form-control" [(ngModel)]="profile.personalInfo.phone" placeholder="+1 (555) 012-3456">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Location</label>
+            <input type="text" class="form-control" [(ngModel)]="profile.personalInfo.location" placeholder="e.g. San Francisco, CA">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Portfolio Website</label>
+          <input type="url" class="form-control" [(ngModel)]="profile.personalInfo.website" placeholder="https://myportfolio.com">
+        </div>
+        <div class="grid-2-col">
+          <div class="form-group">
+            <label class="form-label">LinkedIn Profile URL</label>
+            <input type="url" class="form-control" [(ngModel)]="profile.personalInfo.linkedin" placeholder="https://linkedin.com/in/username">
+          </div>
+          <div class="form-group">
+            <label class="form-label">GitHub Profile URL</label>
+            <input type="url" class="form-control" [(ngModel)]="profile.personalInfo.github" placeholder="https://github.com/username">
+          </div>
+        </div>
+
+        <!-- Custom Header Fields -->
+        <div class="custom-fields-section" style="margin-top: 15px; border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 15px;">
+          <div class="card-header-flex" style="margin-bottom: 10px;">
+            <label class="form-label" style="margin-bottom: 0;"><i class="fa-solid fa-plus-circle text-blue"></i> Custom Header Details</label>
+            <button class="btn btn-secondary btn-small" (click)="addCustomHeader()">
+              <i class="fa-solid fa-plus"></i> Add Field
+            </button>
+          </div>
+          <div *ngIf="customHeaders.length === 0" class="empty-list-info" style="font-size: 0.85em; color: #94a3b8; font-style: italic;">
+            No custom contact details added. Click "Add Field" to add items like Skype, Twitter, Medium, etc.
+          </div>
+          <div *ngFor="let header of customHeaders; let i = index; trackBy: trackByFn" class="flex-row-input" style="gap: 10px; margin-bottom: 8px;">
+            <input type="text" class="form-control" [(ngModel)]="header.key" placeholder="Field Label (e.g. Medium)" style="flex: 1;">
+            <input type="text" class="form-control" [(ngModel)]="header.value" placeholder="Value (e.g. URL or Text)" style="flex: 2;">
+            <button class="btn btn-danger btn-icon-only" (click)="removeCustomHeader(i)" title="Remove Field">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Professional Summary -->
+      <div class="glass-panel form-card">
+        <h2 class="card-title"><i class="fa-solid fa-quote-left text-pink"></i> Professional Summary</h2>
+        <div class="form-group">
+          <p class="section-tip">Write a comprehensive summary of your expertise, career highlights, and goals.</p>
+          <textarea class="form-control" [(ngModel)]="profile.summary" placeholder="Experienced Software Engineer with a passion for web technologies..." rows="5"></textarea>
+        </div>
+      </div>
+
+      <!-- 3. Skills -->
+      <div class="glass-panel form-card">
+        <h2 class="card-title"><i class="fa-solid fa-screwdriver-wrench text-green"></i> Technical Skills</h2>
+        <p class="section-tip">Group your skills by category. Separate individual items with commas.</p>
+        
+        <div class="form-group">
+          <label class="form-label">Programming Languages</label>
+          <input type="text" class="form-control" [(ngModel)]="profile.skills.programmingLanguages" placeholder="JavaScript, TypeScript, Python, SQL, Java">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Languages (General / Spoken)</label>
+          <input type="text" class="form-control" [(ngModel)]="profile.skills.languages" placeholder="English (Native), Spanish (Conversational)">
+        </div>
+        <div class="form-group">
+          <label class="form-label">AI/ML Skills</label>
+          <input type="text" class="form-control" [(ngModel)]="profile.skills.aiMl" placeholder="PyTorch, TensorFlow, Scikit-Learn, LLMs, NLP, Deep Learning">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Frameworks & Libraries</label>
+          <input type="text" class="form-control" [(ngModel)]="profile.skills.frameworks" placeholder="Angular, React, Node.js, Express, NestJS, Tailwind CSS">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Databases</label>
+          <input type="text" class="form-control" [(ngModel)]="profile.skills.databases" placeholder="PostgreSQL, MongoDB, Redis, MySQL">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tools & Technologies</label>
+          <input type="text" class="form-control" [(ngModel)]="profile.skills.tools" placeholder="Docker, AWS, Git, CI/CD pipelines, Kubernetes">
+        </div>
+
+        <!-- Custom Skill Categories -->
+        <div class="custom-fields-section" style="margin-top: 15px; border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 15px;">
+          <div class="card-header-flex" style="margin-bottom: 10px;">
+            <label class="form-label" style="margin-bottom: 0;"><i class="fa-solid fa-plus-circle text-green"></i> Custom Skill Categories</label>
+            <button class="btn btn-secondary btn-small" (click)="addCustomSkill()">
+              <i class="fa-solid fa-plus"></i> Add Category
+            </button>
+          </div>
+          <div *ngIf="customSkills.length === 0" class="empty-list-info" style="font-size: 0.85em; color: #94a3b8; font-style: italic;">
+            No custom skill categories added. Click "Add Category" to create fields like Soft Skills, Methodologies, etc.
+          </div>
+          <div *ngFor="let cSkill of customSkills; let i = index; trackBy: trackByFn" class="flex-row-input" style="gap: 10px; margin-bottom: 8px;">
+            <input type="text" class="form-control" [(ngModel)]="cSkill.key" placeholder="Category Name (e.g. Design)" style="flex: 1;">
+            <input type="text" class="form-control" [(ngModel)]="cSkill.value" placeholder="Skills (comma-separated)" style="flex: 2;">
+            <button class="btn btn-danger btn-icon-only" (click)="removeCustomSkill(i)" title="Remove Category">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Certifications -->
+      <div class="glass-panel form-card">
+        <div class="card-header-flex">
+          <h2 class="card-title"><i class="fa-solid fa-award text-yellow"></i> Certifications & Awards</h2>
+          <button class="btn btn-secondary btn-small" (click)="addCertification()">
+            <i class="fa-solid fa-plus"></i> Add
+          </button>
+        </div>
+        <div *ngIf="profile.certifications.length === 0" class="empty-list-info">
+          No certifications added yet. Click "Add" above.
+        </div>
+        <div *ngFor="let cert of profile.certifications; let i = index; trackBy: trackByFn" class="flex-row-input">
+          <input type="text" class="form-control" [(ngModel)]="profile.certifications[i]" placeholder="e.g. AWS Certified Solutions Architect">
+          <button class="btn btn-danger btn-icon-only" (click)="removeCertification(i)" title="Remove Certification">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT PANEL: Work Experience & Education & Projects -->
+    <div class="main-panel-column">
+      
+      <!-- 5. Work Experience -->
+      <div class="glass-panel form-card">
+        <div class="card-header-flex">
+          <h2 class="card-title"><i class="fa-solid fa-briefcase text-purple"></i> Professional Experience</h2>
+          <button class="btn btn-primary btn-small" (click)="addExperience()">
+            <i class="fa-solid fa-plus"></i> Add Job History
+          </button>
+        </div>
+        <div *ngIf="profile.experience.length === 0" class="empty-list-info">
+          No work history added. Click the button above to add.
+        </div>
+        
+        <div *ngFor="let exp of profile.experience; let i = index; trackBy: trackByFn" 
+             class="inner-card-item draggable-card"
+             draggable="true"
+             (dragstart)="onDragStart(i, 'experience')"
+             (dragover)="onDragOver($event, i, 'experience')"
+             (dragleave)="onDragLeave()"
+             (drop)="onDrop(i, 'experience')"
+             (dragend)="onDragEnd()"
+             [class.dragging]="draggedIndex === i && draggedType === 'experience'"
+             [class.drag-over]="dragOverIndex === i && draggedType === 'experience'">
+          <div class="inner-card-header">
+            <div class="header-left">
+              <i class="fa-solid fa-grip-vertical drag-handle" title="Drag to reorder"></i>
+              <h3>Role #{{ i + 1 }}<span class="company-badge-header" *ngIf="exp.company"> - {{ exp.company }}</span></h3>
+            </div>
+            <div class="header-right">
+              <button class="btn btn-secondary btn-icon-only btn-small" (click)="moveItem(i, 'up', 'experience')" [disabled]="i === 0" title="Move Up" type="button">
+                <i class="fa-solid fa-chevron-up"></i>
+              </button>
+              <button class="btn btn-secondary btn-icon-only btn-small" (click)="moveItem(i, 'down', 'experience')" [disabled]="i === profile.experience.length - 1" title="Move Down" type="button">
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <button class="btn btn-danger btn-small" (click)="removeExperience(i)">
+                <i class="fa-solid fa-trash-can"></i> Delete
+              </button>
+            </div>
+          </div>
+          
+          <div class="grid-2-col">
+            <div class="form-group">
+              <label class="form-label">Company Name</label>
+              <input type="text" class="form-control" [(ngModel)]="exp.company" placeholder="e.g. TechNova Solutions">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Job Title / Role</label>
+              <input type="text" class="form-control" [(ngModel)]="exp.role" placeholder="e.g. Senior Software Engineer">
+            </div>
+          </div>
+          
+          <div class="grid-3-col">
+            <div class="form-group">
+              <label class="form-label">Location</label>
+              <input type="text" class="form-control" [(ngModel)]="exp.location" placeholder="e.g. San Francisco, CA">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Start Date</label>
+              <input type="text" class="form-control" [(ngModel)]="exp.startDate" placeholder="e.g. 2024-01 or Jan 2024">
+            </div>
+            <div class="form-group">
+              <label class="form-label">End Date</label>
+              <input type="text" class="form-control" [(ngModel)]="exp.endDate" placeholder="e.g. Present or Dec 2024">
+            </div>
+          </div>
+          
+          <!-- Experience Bullets -->
+          <div class="bullets-section">
+            <div class="bullets-header">
+              <span class="form-label">Bullet Point Achievements</span>
+              <button class="btn btn-secondary btn-small" (click)="addExperienceBullet(i)">
+                <i class="fa-solid fa-plus"></i> Add Bullet
+              </button>
+            </div>
+            <div *ngFor="let bullet of exp.bullets; let bIdx = index; trackBy: trackByFn" class="flex-row-input">
+              <textarea class="form-control inline-textarea" [(ngModel)]="exp.bullets[bIdx]" placeholder="e.g. Led the development of X, resulting in Y% performance increase..."></textarea>
+              <button class="btn btn-danger btn-icon-only" (click)="removeExperienceBullet(i, bIdx)" title="Delete Bullet">
+                <i class="fa-solid fa-minus"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. Education -->
+      <div class="glass-panel form-card">
+        <div class="card-header-flex">
+          <h2 class="card-title"><i class="fa-solid fa-graduation-cap text-blue"></i> Education</h2>
+          <button class="btn btn-primary btn-small" (click)="addEducation()">
+            <i class="fa-solid fa-plus"></i> Add Education
+          </button>
+        </div>
+        <div *ngIf="profile.education.length === 0" class="empty-list-info">
+          No education history added. Click the button above to add.
+        </div>
+        
+        <div *ngFor="let edu of profile.education; let i = index; trackBy: trackByFn" 
+             class="inner-card-item draggable-card"
+             draggable="true"
+             (dragstart)="onDragStart(i, 'education')"
+             (dragover)="onDragOver($event, i, 'education')"
+             (dragleave)="onDragLeave()"
+             (drop)="onDrop(i, 'education')"
+             (dragend)="onDragEnd()"
+             [class.dragging]="draggedIndex === i && draggedType === 'education'"
+             [class.drag-over]="dragOverIndex === i && draggedType === 'education'">
+          <div class="inner-card-header">
+            <div class="header-left">
+              <i class="fa-solid fa-grip-vertical drag-handle" title="Drag to reorder"></i>
+              <h3>Education #{{ i + 1 }}<span class="company-badge-header" *ngIf="edu.school"> - {{ edu.school }}</span></h3>
+            </div>
+            <div class="header-right">
+              <button class="btn btn-secondary btn-icon-only btn-small" (click)="moveItem(i, 'up', 'education')" [disabled]="i === 0" title="Move Up" type="button">
+                <i class="fa-solid fa-chevron-up"></i>
+              </button>
+              <button class="btn btn-secondary btn-icon-only btn-small" (click)="moveItem(i, 'down', 'education')" [disabled]="i === profile.education.length - 1" title="Move Down" type="button">
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <button class="btn btn-danger btn-small" (click)="removeEducation(i)">
+                <i class="fa-solid fa-trash-can"></i> Delete
+              </button>
+            </div>
+          </div>
+          
+          <div class="grid-2-col">
+            <div class="form-group">
+              <label class="form-label">School / University</label>
+              <input type="text" class="form-control" [(ngModel)]="edu.school" placeholder="e.g. University of California, Berkeley">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Degree / Field of Study</label>
+              <input type="text" class="form-control" [(ngModel)]="edu.degree" placeholder="e.g. B.S. in Computer Science">
+            </div>
+          </div>
+          
+          <div class="grid-3-col">
+            <div class="form-group">
+              <label class="form-label">Location</label>
+              <input type="text" class="form-control" [(ngModel)]="edu.location" placeholder="e.g. Berkeley, CA">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Start Date</label>
+              <input type="text" class="form-control" [(ngModel)]="edu.startDate" placeholder="e.g. 2018-09">
+            </div>
+            <div class="form-group">
+              <label class="form-label">End Date</label>
+              <input type="text" class="form-control" [(ngModel)]="edu.endDate" placeholder="e.g. 2022-05">
+            </div>
+          </div>
+          
+          <!-- Education Bullets (GPA, honors, courses) -->
+          <div class="bullets-section">
+            <div class="bullets-header">
+              <span class="form-label">Details / Honors / Coursework</span>
+              <button class="btn btn-secondary btn-small" (click)="addEducationBullet(i)">
+                <i class="fa-solid fa-plus"></i> Add Bullet
+              </button>
+            </div>
+            <div *ngFor="let bullet of edu.bullets; let bIdx = index; trackBy: trackByFn" class="flex-row-input">
+              <input type="text" class="form-control" [(ngModel)]="edu.bullets[bIdx]" placeholder="e.g. GPA: 3.8/4.0 or Coursework: Data Structures">
+              <button class="btn btn-danger btn-icon-only" (click)="removeEducationBullet(i, bIdx)" title="Delete Bullet">
+                <i class="fa-solid fa-minus"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. Projects -->
+      <div class="glass-panel form-card">
+        <div class="card-header-flex">
+          <h2 class="card-title"><i class="fa-solid fa-code text-pink"></i> Projects</h2>
+          <button class="btn btn-primary btn-small" (click)="addProject()">
+            <i class="fa-solid fa-plus"></i> Add Project
+          </button>
+        </div>
+        <div *ngIf="profile.projects.length === 0" class="empty-list-info">
+          No projects added yet. Click the button above to add.
+        </div>
+        
+        <div *ngFor="let proj of profile.projects; let i = index; trackBy: trackByFn" 
+             class="inner-card-item draggable-card"
+             draggable="true"
+             (dragstart)="onDragStart(i, 'projects')"
+             (dragover)="onDragOver($event, i, 'projects')"
+             (dragleave)="onDragLeave()"
+             (drop)="onDrop(i, 'projects')"
+             (dragend)="onDragEnd()"
+             [class.dragging]="draggedIndex === i && draggedType === 'projects'"
+             [class.drag-over]="dragOverIndex === i && draggedType === 'projects'">
+          <div class="inner-card-header">
+            <div class="header-left">
+              <i class="fa-solid fa-grip-vertical drag-handle" title="Drag to reorder"></i>
+              <h3>Project #{{ i + 1 }}<span class="company-badge-header" *ngIf="proj.title"> - {{ proj.title }}</span></h3>
+            </div>
+            <div class="header-right">
+              <button class="btn btn-secondary btn-icon-only btn-small" (click)="moveItem(i, 'up', 'projects')" [disabled]="i === 0" title="Move Up" type="button">
+                <i class="fa-solid fa-chevron-up"></i>
+              </button>
+              <button class="btn btn-secondary btn-icon-only btn-small" (click)="moveItem(i, 'down', 'projects')" [disabled]="i === profile.projects.length - 1" title="Move Down" type="button">
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <button class="btn btn-danger btn-small" (click)="removeProject(i)">
+                <i class="fa-solid fa-trash-can"></i> Delete
+              </button>
+            </div>
+          </div>
+          
+          <div class="grid-2-col">
+            <div class="form-group">
+              <label class="form-label">Project Title</label>
+              <input type="text" class="form-control" [(ngModel)]="proj.title" placeholder="e.g. TaskSync App">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Project Link URL</label>
+              <input type="url" class="form-control" [(ngModel)]="proj.link" placeholder="https://github.com/username/project">
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">Technologies Used</label>
+            <input type="text" class="form-control" [(ngModel)]="proj.techStack" placeholder="e.g. Angular, Node.js, Socket.io, MongoDB">
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">Project Description</label>
+            <textarea class="form-control" [(ngModel)]="proj.description" placeholder="A real-time Kanban task management tool supporting collaboration..." rows="3"></textarea>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>

@@ -1,0 +1,153 @@
+<div class="ats-container animate-fade-in">
+  
+  <div class="header-title-bar glass-panel">
+    <div class="title-info">
+      <h1><i class="fa-solid fa-gauge-high text-pink"></i> ATS Optimizer & Checker</h1>
+      <p>Analyze your resume for Applicant Tracking System compatibility, find missing job keywords, and rephrase bullets to maximize hiring scores.</p>
+    </div>
+  </div>
+
+  <!-- WARNING: No resume generated yet -->
+  <div *ngIf="!resumeService.lastGeneratedHtml()" class="warning-state glass-panel">
+    <i class="fa-solid fa-triangle-exclamation warning-icon text-yellow"></i>
+    <h2>No Cloned Resume Available</h2>
+    <p>You must upload and clone a resume style first before we can run an ATS check on your data.</p>
+    <a href="/convert" class="btn btn-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> Go to Resume Cloner</a>
+  </div>
+
+  <div *ngIf="resumeService.lastGeneratedHtml()" class="ats-workspace-grid">
+    
+    <!-- Left column: Paste Job Description & Trigger -->
+    <div class="control-column">
+      <div class="glass-panel input-card">
+        <h3><i class="fa-solid fa-file-signature text-blue"></i> Target Job Description</h3>
+        <p class="desc-tip">Paste the text of the job description you are applying to. We will analyze it to extract key skills, technologies, and action verbs.</p>
+        
+        <div class="form-group">
+          <textarea 
+            class="form-control jd-textarea" 
+            [(ngModel)]="jobDescription" 
+            placeholder="Paste the job description here..."
+            rows="10"
+            [disabled]="runningDiagnostic()"
+          ></textarea>
+        </div>
+
+        <div *ngIf="errorMessage()" class="alert-error-banner">
+          <i class="fa-solid fa-circle-exclamation"></i> {{ errorMessage() }}
+        </div>
+
+        <button 
+          class="btn btn-primary run-btn" 
+          (click)="runDiagnostic()"
+          [disabled]="runningDiagnostic()"
+        >
+          <span *ngIf="runningDiagnostic()"><i class="fa-solid fa-circle-notch fa-spin"></i> Running Diagnostic...</span>
+          <span *ngIf="!runningDiagnostic()"><i class="fa-solid fa-magnifying-glass-chart"></i> Run ATS Diagnostic</span>
+        </button>
+      </div>
+
+      <!-- Diagnostic Loading Screen -->
+      <div *ngIf="runningDiagnostic()" class="glass-panel diagnostic-loader">
+        <div class="scanner-bar"></div>
+        <i class="fa-solid fa-microscope text-purple spinner"></i>
+        <h4>Scanning resume syntax tree...</h4>
+        <p>Gemini is testing formatting accessibility and cross-referencing keywords with the job description.</p>
+      </div>
+    </div>
+
+    <!-- Right column: Display Results -->
+    <div class="results-column">
+      <div *ngIf="!atsResult() && !runningDiagnostic()" class="empty-results-box glass-panel">
+        <i class="fa-solid fa-radar-chart radar-icon text-muted"></i>
+        <h3>Awaiting Diagnostic Check</h3>
+        <p>Paste the job description on the left and click "Run ATS Diagnostic" to view score metrics and optimization advice.</p>
+      </div>
+
+      <div *ngIf="atsResult() && !runningDiagnostic()" class="results-dashboard animate-fade-in">
+        
+        <!-- Score & Criteria Check Card -->
+        <div class="grid-2-col-dashboard">
+          
+          <!-- Score Gauge Card -->
+          <div class="glass-panel score-card">
+            <h3>ATS Match Score</h3>
+            <div class="score-circle-wrapper">
+              <div class="score-circle" [ngClass]="getScoreColorClass(atsResult()!.atsScore)">
+                <span class="score-number">{{ atsResult()!.atsScore }}</span>
+                <span class="score-total">/100</span>
+              </div>
+            </div>
+            <p class="score-verdict" [ngClass]="getScoreColorClass(atsResult()!.atsScore)">
+              {{ atsResult()!.atsScore >= 80 ? 'Excellent Match!' : (atsResult()!.atsScore >= 50 ? 'Needs Improvement' : 'Critical Issues Found') }}
+            </p>
+          </div>
+
+          <!-- Criteria Checklist Card -->
+          <div class="glass-panel checklist-card">
+            <h3>ATS Compliance Checklist</h3>
+            <div class="checklist-items">
+              <div *ngFor="let check of atsResult()!.checkpoints" class="checklist-item">
+                <i class="fa-solid" [ngClass]="{
+                  'fa-circle-check text-green': check.passed,
+                  'fa-circle-xmark text-red': !check.passed
+                }"></i>
+                <div class="check-info">
+                  <span class="check-name" [class.line-through]="!check.passed">{{ check.name }}</span>
+                  <span class="check-details">{{ check.details }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Keyword Match Card -->
+        <div class="glass-panel keyword-card">
+          <h3><i class="fa-solid fa-tags text-blue"></i> Keyword & Skill Analysis</h3>
+          <p class="section-tip">The following terms were extracted from the job description. Ensure they are present in your resume to satisfy automated filters.</p>
+          
+          <div class="keywords-list">
+            <div *ngFor="let match of atsResult()!.keywordMatches" class="keyword-tag-wrapper" [class.missing]="!match.found">
+              <div class="keyword-tag">
+                <i class="fa-solid" [ngClass]="match.found ? 'fa-check text-green' : 'fa-xmark text-red'"></i>
+                <span class="keyword-name">{{ match.keyword }}</span>
+              </div>
+              <div *ngIf="!match.found && match.suggestion" class="keyword-suggestion-tooltip">
+                <strong>Tip:</strong> {{ match.suggestion }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Bullet Point Rephrase Suggestion Card -->
+        <div class="glass-panel optimizer-card">
+          <h3><i class="fa-solid fa-wand-magic-sparkles text-purple"></i> AI Bullet Point Optimizer</h3>
+          <p class="section-tip font-italic">We've generated high-scoring, results-driven alternatives for your resume experience descriptions using key terms and active verbs:</p>
+          
+          <div class="optimizer-items">
+            <div *ngFor="let suggest of atsResult()!.rephrasingSuggestions; let i = index" class="optimizer-item">
+              <div class="optimizer-number">#{{ i + 1 }}</div>
+              <div class="optimizer-comparison">
+                <div class="compare-block original">
+                  <span class="block-label">Current Version</span>
+                  <p>{{ suggest.originalText }}</p>
+                </div>
+                <div class="compare-block improved">
+                  <span class="block-label">Optimized Version</span>
+                  <p>{{ suggest.improvedText }}</p>
+                </div>
+                <div class="compare-reason">
+                  <strong>Why this helps:</strong> {{ suggest.reason }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+</div>

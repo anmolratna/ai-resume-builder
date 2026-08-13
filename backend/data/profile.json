@@ -1,0 +1,75 @@
+{
+  "personalInfo": {
+    "fullName": "Alex Rivera",
+    "email": "alex.rivera@example.com",
+    "phone": "+1 (555) 019-2834",
+    "location": "San Francisco, CA",
+    "website": "https://alexrivera.dev",
+    "linkedin": "https://linkedin.com/in/alexriveradevs",
+    "github": "https://github.com/alexrivera"
+  },
+  "summary": "Innovative Full Stack Engineer with 4+ years of experience building scalable web applications. Specialized in Angular, Node.js, and cloud architectures. Proven track record of optimizing application performance by 40% and leading cross-functional developer teams.",
+  "experience": [
+    {
+      "company": "TechNova Solutions",
+      "role": "Senior Software Engineer",
+      "location": "San Francisco, CA",
+      "startDate": "2024-01",
+      "endDate": "Present",
+      "bullets": [
+        "Led the migration of a legacy dashboard application to Angular 18, improving initial page load time by 35% and enhancing core web vitals.",
+        "Designed and implemented a serverless microservices backend using Node.js, Express, and AWS Lambda, processing over 10M daily transactions.",
+        "Mentored a team of 4 junior developers, implementing strict code reviews and CI/CD pipelines that reduced production bugs by 25%."
+      ]
+    },
+    {
+      "company": "PixelCraft Studio",
+      "role": "Full Stack Developer",
+      "location": "Oakland, CA",
+      "startDate": "2022-03",
+      "endDate": "2023-12",
+      "bullets": [
+        "Developed and maintained responsive web applications using Angular, TypeScript, and Tailwind CSS, increasing user engagement by 15%.",
+        "Optimized database queries in MongoDB and PostgreSQL, reducing REST API response latency by 200ms on average.",
+        "Collaborated closely with UX designers to build a reusable UI component library, reducing feature development time by 30%."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "school": "University of California, Berkeley",
+      "degree": "Bachelor of Science in Computer Science",
+      "location": "Berkeley, CA",
+      "startDate": "2018-09",
+      "endDate": "2022-05",
+      "bullets": [
+        "Graduated with Honors (GPA: 3.8/4.0)",
+        "Coursework: Algorithms, Database Management Systems, Software Engineering, Distributed Systems"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "title": "CloudMetrics - Server Monitoring System",
+      "description": "A real-time server health and memory utilization dashboard using Angular, WebSockets, and Node.js.",
+      "techStack": "Angular, Node.js, RxJS, Socket.io, Chart.js",
+      "link": "https://github.com/alexrivera/cloudmetrics"
+    },
+    {
+      "title": "TaskSync - Collaborative Task Planner",
+      "description": "A Kanban-style task manager featuring drag-and-drop mechanics and live multi-user collaboration.",
+      "techStack": "Angular, Express, MongoDB, Socket.io",
+      "link": "https://github.com/alexrivera/tasksync"
+    }
+  ],
+  "skills": {
+    "languages": "JavaScript, TypeScript, HTML5, CSS3, SQL, Python",
+    "frameworks": "Angular, Node.js, Express, React, NestJS",
+    "databases": "PostgreSQL, MongoDB, Redis, SQLite",
+    "tools": "Git, Docker, AWS (S3, Lambda, EC2), CI/CD, JIRA"
+  },
+  "certifications": [
+    "AWS Certified Solutions Architect – Associate",
+    "Angular Certified Professional (Angular Institute)"
+  ]
+}

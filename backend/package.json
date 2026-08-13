@@ -1,0 +1,21 @@
+{
+  "name": "resume-cloner-backend",
+  "version": "1.0.0",
+  "description": "Backend for AI-powered resume cloner and editor",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "postinstall": "node -e \"const fs = require('fs'); const path = require('path'); const file = path.join('node_modules', 'yargs', 'package.json'); if (fs.existsSync(file)) { fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('\\\"type\\\": \\\"module\\\"', '\\\"type\\\": \\\"commonjs\\\"')); }\""
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "mammoth": "^1.7.2",
+    "mongoose": "^9.7.1",
+    "multer": "^1.4.5-lts.1",
+    "pdf-parse": "^1.1.1",
+    "puppeteer": "^22.12.1"
+  }
+}

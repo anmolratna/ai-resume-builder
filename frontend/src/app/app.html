@@ -1,0 +1,116 @@
+<div class="app-layout">
+  
+  <!-- SIDEBAR NAVIGATION -->
+  <aside class="app-sidebar no-print">
+    <div class="sidebar-brand">
+      <div class="brand-logo">
+        <i class="fa-solid fa-wand-magic-sparkles logo-sparkle"></i>
+      </div>
+      <div class="brand-text">
+        <h2>ResuMorph</h2>
+        <span>AI Resume Copier</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a routerLink="/profile" routerLinkActive="active" class="nav-item">
+        <i class="fa-solid fa-user-gear"></i>
+        <span>My Profile Data</span>
+      </a>
+      
+      <a routerLink="/convert" routerLinkActive="active" class="nav-item">
+        <i class="fa-solid fa-file-invoice"></i>
+        <span>Resume Cloner</span>
+      </a>
+      
+      <a routerLink="/ats" routerLinkActive="active" class="nav-item">
+        <i class="fa-solid fa-gauge-high"></i>
+        <span>ATS Optimizer</span>
+      </a>
+      
+      <a routerLink="/cover-letter" routerLinkActive="active" class="nav-item">
+        <i class="fa-solid fa-envelope-open-text"></i>
+        <span>Cover Letter</span>
+      </a>
+    </nav>
+
+    <!-- Sidebar Footer (Settings & Key Status) -->
+    <div class="sidebar-footer">
+      <button class="settings-btn" (click)="toggleSettings()">
+        <i class="fa-solid fa-sliders"></i>
+        <span>Gemini API Key</span>
+        <span class="status-dot" [ngClass]="resumeService.apiKey() ? 'configured' : 'missing'" [title]="resumeService.apiKey() ? 'API Key Configured' : 'API Key Missing'"></span>
+      </button>
+      <div class="footer-credit">
+        <p>Model: {{ resumeService.geminiModel() }}</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT FRAME -->
+  <main class="app-main-content">
+    <div class="scroll-container">
+      <router-outlet></router-outlet>
+    </div>
+  </main>
+
+  <!-- SETTINGS MODAL -->
+  <div *ngIf="showSettings()" class="settings-modal-backdrop animate-fade-in no-print" (click)="toggleSettings()">
+    <div class="settings-modal-card glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-key text-purple"></i> Configure Gemini API Key</h3>
+        <button class="close-btn" (click)="toggleSettings()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      
+      <div class="modal-body">
+        <p class="modal-intro">
+          This application converts resumes and runs ATS diagnostics locally using Google's Gemini API. Your API key is stored only in your local browser storage and is never sent to any third party besides Google's endpoint.
+        </p>
+
+        <div class="form-group">
+          <label class="form-label">Gemini API Key</label>
+          <div class="password-input-wrapper">
+            <input 
+              type="password" 
+              class="form-control key-input" 
+              [(ngModel)]="apiKeyInput" 
+              placeholder="Paste your AI Studio API key here..."
+            >
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 1.25rem;">
+          <label class="form-label">Gemini Model Name</label>
+          <div class="password-input-wrapper">
+            <input 
+              type="text" 
+              class="form-control key-input" 
+              [(ngModel)]="geminiModelInput" 
+              placeholder="e.g. gemini-2.5-flash, gemini-3.5-flash..."
+            >
+          </div>
+          <p class="help-text" style="color: rgba(255, 255, 255, 0.5); font-size: 0.75rem; margin-top: 0.25rem; line-height: 1.4;">
+            Default is <code>gemini-2.5-flash</code>. Update this to use any model allowed by your key (e.g. <code>gemini-3.5-flash</code>).
+          </p>
+        </div>
+
+        <div class="api-instructions glass-panel">
+          <h4><i class="fa-solid fa-circle-info text-blue"></i> How to get a free API Key:</h4>
+          <ol>
+            <li>Go to <a href="https://aistudio.google.com/" target="_blank" class="text-link">Google AI Studio <i class="fa-solid fa-arrow-up-right-from-square"></i></a>.</li>
+            <li>Sign in with your Google account.</li>
+            <li>Click <strong>"Get API key"</strong> in the top-left sidebar.</li>
+            <li>Click <strong>"Create API key"</strong>, select a project, and copy your key.</li>
+            <li>Paste it in the field above and save!</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="toggleSettings()">Cancel</button>
+        <button class="btn btn-primary" (click)="saveApiKey()">Save API Key</button>
+      </div>
+    </div>
+  </div>
+
+</div>

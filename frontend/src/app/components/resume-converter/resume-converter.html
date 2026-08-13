@@ -1,0 +1,679 @@
+<div class="converter-container animate-fade-in">
+  
+  <!-- Loading Profile Indicator -->
+  <div *ngIf="loadingProfile()" class="loading-bar-screen glass-panel">
+    <i class="fa-solid fa-circle-notch fa-spin spinner"></i>
+    <p>Preparing resume morphing engine...</p>
+  </div>
+
+  <!-- STEP 1: Upload Panel -->
+  <div *ngIf="!loadingProfile() && !convertedHtml() && !converting()" class="upload-workspace">
+    <div class="glass-panel upload-card">
+      <div class="upload-icon">
+        <i class="fa-solid fa-file-invoice-dollar text-purple"></i>
+      </div>
+      <h2>Clone a Resume Style</h2>
+      <p class="upload-desc">
+        Upload any sample resume (PDF, Word, or TXT). ResuMorph AI will extract its layout, ordering, font styling, and design spacing, and then reformat your profile data to look exactly like it.
+      </p>
+
+      <!-- Drag & Drop Zone -->
+      <div 
+        class="drag-drop-zone"
+        [ngClass]="{'drag-active': dragOver()}"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+        (click)="fileInput.click()"
+      >
+        <input 
+          #fileInput 
+          type="file" 
+          style="display: none;" 
+          accept=".pdf,.docx,.txt"
+          (change)="onFileSelected($event)"
+        >
+        <i class="fa-solid fa-cloud-arrow-up cloud-icon"></i>
+        <h3>Drag & Drop target resume here</h3>
+        <p>or click to browse from files</p>
+        <span class="file-limits">Supported formats: PDF, DOCX, TXT (Max size 10MB)</span>
+      </div>
+
+      <!-- Selected File Info -->
+      <div *ngIf="selectedFile" class="selected-file-banner glass-panel">
+        <div class="file-meta">
+          <i class="fa-regular" [ngClass]="{
+            'fa-file-pdf text-red': selectedFile.name.endsWith('.pdf'),
+            'fa-file-word text-blue': selectedFile.name.endsWith('.docx'),
+            'fa-file-lines text-secondary': selectedFile.name.endsWith('.txt')
+          }"></i>
+          <div class="file-details">
+            <span class="file-name">{{ selectedFile.name }}</span>
+            <span class="file-size">{{ (selectedFile.size / 1024).toFixed(1) }} KB</span>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-icon-only text-red" (click)="removeSelectedFile()" title="Clear selection">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div *ngIf="fileError()" class="alert-error-banner animate-fade-in">
+        <i class="fa-solid fa-triangle-exclamation"></i> {{ fileError() }}
+      </div>
+
+      <div *ngIf="errorMessage()" class="alert-error-banner animate-fade-in">
+        <i class="fa-solid fa-circle-exclamation"></i> {{ errorMessage() }}
+      </div>
+
+      <!-- Action Button -->
+      <div class="action-footer">
+        <button 
+          class="btn btn-primary btn-large"
+          [disabled]="!selectedFile"
+          (click)="morphResume()"
+        >
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Morph My Resume Format
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Converting Loader -->
+  <div *ngIf="converting()" class="processing-screen glass-panel animate-fade-in">
+    <div class="spinner-group">
+      <i class="fa-solid fa-wand-magic-sparkles fa-spin spinner text-purple"></i>
+      <div class="pulse-ring"></div>
+    </div>
+    <h2>Analyzing Template & Rewriting Details...</h2>
+    <p>Gemini is parsing the style rules, layout columns, fonts, and re-writing your resume bullets to match the target's phrasing. This takes about 10-15 seconds.</p>
+    <div class="loader-steps">
+      <div class="step-line active">
+        <i class="fa-solid fa-circle-check"></i> Extracting plain text structure
+      </div>
+      <div class="step-line active">
+        <i class="fa-solid fa-spinner fa-spin"></i> Formatting style rules & section weights
+      </div>
+      <div class="step-line">
+        <i class="fa-regular fa-circle"></i> Rendering vector-printable HTML resume
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: Workspace Editor -->
+  <div *ngIf="convertedHtml() && !converting() && !loadingProfile()" class="workspace-layout">
+    
+    <!-- Workspace Sticky Controls -->
+    <div class="workspace-header glass-panel no-print">
+      <div class="editor-title">
+        <button class="btn btn-secondary btn-small" (click)="removeSelectedFile()">
+          <i class="fa-solid fa-chevron-left"></i> Back
+        </button>
+        <div>
+          <h2>Visual Morph Sandbox</h2>
+          <span class="badge"><i class="fa-solid fa-file-signature text-purple"></i> Template Cloned</span>
+        </div>
+      </div>
+      
+      <div class="editor-modes">
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab() === 'preview'"
+          (click)="switchTab('preview')"
+        >
+          <i class="fa-solid fa-eye"></i> Visual Editor
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab() === 'html'"
+          (click)="switchTab('html')"
+        >
+          <i class="fa-solid fa-code"></i> Raw HTML Code
+        </button>
+      </div>
+
+      <div class="workspace-actions">
+        <button 
+          class="btn btn-primary" 
+          (click)="openTailorModal()"
+          style="margin-right: 0.5rem; background: var(--gradient-secondary); box-shadow: 0 4px 14px 0 rgba(236, 72, 153, 0.3);"
+        >
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Tailor to JD
+        </button>
+        <button 
+          class="btn btn-purple" 
+          (click)="openAtsDrawer()"
+          style="margin-right: 0.5rem;"
+        >
+          <i class="fa-solid fa-gauge-high"></i> Check ATS Score
+        </button>
+        <button 
+          class="btn btn-success" 
+          (click)="downloadPdf()"
+          [disabled]="downloadingPdf()"
+        >
+          <span *ngIf="downloadingPdf()"><i class="fa-solid fa-circle-notch fa-spin"></i> Exporter Running...</span>
+          <span *ngIf="!downloadingPdf()"><i class="fa-solid fa-file-pdf"></i> Download ATS PDF</span>
+        </button>
+      </div>
+
+    <!-- Main Workspace Split Grid -->
+    <div class="workspace-grid">
+      
+      <!-- Left Controls Panel -->
+      <div class="workspace-left-panel glass-panel no-print">
+        
+        <!-- 1. Layout Templates Selector -->
+        <div class="template-selector-section">
+          <h3><i class="fa-solid fa-shapes text-purple"></i> Visual Layout Suggestion</h3>
+          <p class="section-desc">Instantly toggle between the AI Cloned layout and our curated standard templates:</p>
+          <div class="template-grid">
+            <button 
+              class="template-card-btn" 
+              [class.active]="selectedTemplate() === 'ai_cloned'"
+              (click)="selectTemplate('ai_cloned')"
+            >
+              <div class="mini-preview ai-cloned-preview">
+                <span class="preview-dot"></span>
+                <span class="preview-line long"></span>
+                <span class="preview-line short"></span>
+              </div>
+              <span>AI Cloned</span>
+            </button>
+            
+            <button 
+              class="template-card-btn" 
+              [class.active]="selectedTemplate() === 'modern_minimal'"
+              (click)="selectTemplate('modern_minimal')"
+            >
+              <div class="mini-preview minimal-preview">
+                <span class="preview-header-center"></span>
+                <span class="preview-line long"></span>
+                <span class="preview-line long"></span>
+              </div>
+              <span>Minimalist</span>
+            </button>
+            
+            <button 
+              class="template-card-btn" 
+              [class.active]="selectedTemplate() === 'two_column'"
+              (click)="selectTemplate('two_column')"
+            >
+              <div class="mini-preview two-col-preview">
+                <span class="preview-side"></span>
+                <span class="preview-main"></span>
+              </div>
+              <span>Two-Column</span>
+            </button>
+            
+            <button 
+              class="template-card-btn" 
+              [class.active]="selectedTemplate() === 'creative_indigo'"
+              (click)="selectTemplate('creative_indigo')"
+            >
+              <div class="mini-preview creative-preview">
+                <span class="preview-header-band"></span>
+                <span class="preview-line long"></span>
+                <span class="preview-line short"></span>
+              </div>
+              <span>Creative</span>
+            </button>
+            
+            <button 
+              class="template-card-btn" 
+              [class.active]="selectedTemplate() === 'classic_executive'"
+              (click)="selectTemplate('classic_executive')"
+            >
+              <div class="mini-preview executive-preview">
+                <span class="preview-header-center bold"></span>
+                <span class="preview-line long text-center"></span>
+                <span class="preview-line short text-center"></span>
+              </div>
+              <span>Executive</span>
+            </button>
+          </div>
+        </div>
+
+        <hr class="panel-divider">
+
+        <!-- 2. Live Spacing & Page Filling Tuner -->
+        <div *ngIf="activeTab() === 'preview'" class="spacing-tuner-section">
+          <h3><i class="fa-solid fa-arrows-up-down-left-right text-blue"></i> Page Sizing & Spacing</h3>
+          <p class="section-desc">Fine-tune spacing to fill your pages beautifully and eliminate empty gaps.</p>
+          
+          <!-- Primary Color Picker -->
+          <div class="slider-group">
+            <div class="slider-label-bar">
+              <span class="slider-title">Primary Accent Color</span>
+              <span class="slider-val">{{ themeColor() }}</span>
+            </div>
+            <div class="color-picker-row">
+              <input type="color" class="custom-color-picker" [(ngModel)]="themeColor" (ngModelChange)="onSliderChange()">
+              <div class="color-presets">
+                <button class="preset-dot indigo" (click)="themeColor.set('#8b5cf6'); onSliderChange();"></button>
+                <button class="preset-dot blue" (click)="themeColor.set('#3b82f6'); onSliderChange();"></button>
+                <button class="preset-dot green" (click)="themeColor.set('#10b981'); onSliderChange();"></button>
+                <button class="preset-dot coral" (click)="themeColor.set('#f43f5e'); onSliderChange();"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Font Size Slider -->
+          <div class="slider-group">
+            <div class="slider-label-bar">
+              <span class="slider-title">Base Font Size</span>
+              <span class="slider-val">{{ sliderFontSize() }}px</span>
+            </div>
+            <input type="range" class="tuner-range" min="9" max="16" step="0.5" [(ngModel)]="sliderFontSize" (ngModelChange)="onSliderChange()">
+          </div>
+
+          <!-- Line Height Slider -->
+          <div class="slider-group">
+            <div class="slider-label-bar">
+              <span class="slider-title">Line Height</span>
+              <span class="slider-val">{{ sliderLineHeight() }}</span>
+            </div>
+            <input type="range" class="tuner-range" min="1.1" max="1.8" step="0.05" [(ngModel)]="sliderLineHeight" (ngModelChange)="onSliderChange()">
+          </div>
+
+          <!-- Section Spacing Slider -->
+          <div class="slider-group">
+            <div class="slider-label-bar">
+              <span class="slider-title">Section Gap</span>
+              <span class="slider-val">{{ sliderSectionGap() }}px</span>
+            </div>
+            <input type="range" class="tuner-range" min="4" max="25" step="1" [(ngModel)]="sliderSectionGap" (ngModelChange)="onSliderChange()">
+          </div>
+
+          <!-- Page Margin Slider -->
+          <div class="slider-group">
+            <div class="slider-label-bar">
+              <span class="slider-title">Page Margin</span>
+              <span class="slider-val">{{ sliderMargin() }}mm</span>
+            </div>
+            <input type="range" class="tuner-range" min="5" max="30" step="1" [(ngModel)]="sliderMargin" (ngModelChange)="onSliderChange()">
+          </div>
+
+          <!-- Auto-Squeeze Solver -->
+          <button class="btn btn-secondary squeeze-btn animate-pulse" (click)="autoSqueezeToSinglePage()" title="Automatically scales margins and font sizes to fit your resume onto a single page.">
+            <i class="fa-solid fa-arrows-down-to-line text-purple animate-pulse-icon"></i> Auto-Squeeze to 1 Page
+          </button>
+        </div>
+
+        <hr class="panel-divider" *ngIf="activeTab() === 'preview'">
+
+        <!-- Style Analysis Box -->
+        <div class="style-analysis-box" *ngIf="activeTab() === 'preview'">
+          <h3><i class="fa-solid fa-circle-info text-pink"></i> Cloner AI Notes</h3>
+          <p>{{ styleNotes() || 'Upload target resume to view layout details parsed by the AI.' }}</p>
+        </div>
+
+        <!-- Raw HTML Textarea Editor -->
+        <div *ngIf="activeTab() === 'html'" class="html-editor-wrapper">
+          <div class="editor-header">
+            <h3><i class="fa-solid fa-code text-pink"></i> Source Code Editor</h3>
+            <button class="btn btn-secondary btn-small" (click)="onHtmlCodeChange()">
+              <i class="fa-solid fa-rotate"></i> Sync Preview
+            </button>
+          </div>
+          <p class="help-text">Directly modify HTML layout structural details, margins, or CSS styling below:</p>
+          <textarea 
+            class="form-control code-textarea" 
+            [(ngModel)]="convertedHtml" 
+            (ngModelChange)="onHtmlCodeChange()"
+            rows="20"
+          ></textarea>
+        </div>
+
+      </div>
+
+      <!-- Right Print Preview Panel -->
+      <div class="workspace-right-panel">
+        <div class="preview-card-frame">
+          <div class="paper-header no-print">
+            <div class="dots">
+              <span class="dot red"></span>
+              <span class="dot yellow"></span>
+              <span class="dot green"></span>
+            </div>
+            <span class="title">resume_preview.html</span>
+          </div>
+          <!-- Rich Text Formatting Toolbar -->
+          <div *ngIf="activeTab() === 'preview'" class="editor-toolbar no-print">
+            <div class="toolbar-group">
+              <button class="toolbar-btn" (click)="execFormat('bold')" title="Bold (Ctrl+B)">
+                <i class="fa-solid fa-bold"></i>
+              </button>
+              <button class="toolbar-btn" (click)="execFormat('italic')" title="Italic (Ctrl+I)">
+                <i class="fa-solid fa-italic"></i>
+              </button>
+              <button class="toolbar-btn" (click)="execFormat('underline')" title="Underline (Ctrl+U)">
+                <i class="fa-solid fa-underline"></i>
+              </button>
+              <button class="toolbar-btn" (click)="execFormat('strikeThrough')" title="Strikethrough">
+                <i class="fa-solid fa-strikethrough"></i>
+              </button>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+              <button class="toolbar-btn" (click)="execFormat('insertUnorderedList')" title="Bullet List">
+                <i class="fa-solid fa-list-ul"></i>
+              </button>
+              <button class="toolbar-btn" (click)="execFormat('insertOrderedList')" title="Numbered List">
+                <i class="fa-solid fa-list-ol"></i>
+              </button>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+              <button class="toolbar-btn" (click)="execFormat('justifyLeft')" title="Align Left">
+                <i class="fa-solid fa-align-left"></i>
+              </button>
+              <button class="toolbar-btn" (click)="execFormat('justifyCenter')" title="Align Center">
+                <i class="fa-solid fa-align-center"></i>
+              </button>
+              <button class="toolbar-btn" (click)="execFormat('justifyRight')" title="Align Right">
+                <i class="fa-solid fa-align-right"></i>
+              </button>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+              <button class="toolbar-btn" (click)="execFormat('undo')" title="Undo (Ctrl+Z)">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+              <button class="toolbar-btn" (click)="execFormat('redo')" title="Redo (Ctrl+Y)">
+                <i class="fa-solid fa-rotate-right"></i>
+              </button>
+              <button class="toolbar-btn text-red" (click)="execFormat('removeFormat')" title="Clear Formatting">
+                <i class="fa-solid fa-eraser"></i>
+              </button>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+              <button class="toolbar-btn" (click)="insertLink()" title="Insert Link">
+                <i class="fa-solid fa-link"></i>
+              </button>
+              <button class="toolbar-btn" (click)="insertDate()" title="Insert Date">
+                <i class="fa-regular fa-calendar-plus"></i>
+              </button>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+              <button class="toolbar-btn" (click)="changeCase('upper')" title="UPPERCASE" style="font-size: 0.7rem; font-weight: bold; padding: 0.2rem 0.4rem; border: 1px solid rgba(255,255,255,0.1);">
+                A&rarr;B
+              </button>
+              <button class="toolbar-btn" (click)="changeCase('lower')" title="lowercase" style="font-size: 0.7rem; font-weight: bold; padding: 0.2rem 0.4rem; border: 1px solid rgba(255,255,255,0.1);">
+                a&rarr;b
+              </button>
+              <button class="toolbar-btn" (click)="changeCase('title')" title="Title Case" style="font-size: 0.7rem; font-weight: bold; padding: 0.2rem 0.4rem; border: 1px solid rgba(255,255,255,0.1);">
+                Ab
+              </button>
+            </div>
+            <div class="toolbar-divider"></div>
+            <div class="toolbar-group">
+              <span class="symbol-badge" (click)="insertSymbol('•')" title="Insert bullet">•</span>
+              <span class="symbol-badge" (click)="insertSymbol('|')" title="Insert divider">|</span>
+              <span class="symbol-badge" (click)="insertSymbol('✓')" title="Insert checkmark">✓</span>
+              <span class="symbol-badge" (click)="insertSymbol('✉')" title="Insert envelope">✉</span>
+              <span class="symbol-badge" (click)="insertSymbol('☎')" title="Insert telephone">☎</span>
+              <span class="symbol-badge" (click)="insertSymbol('🔗')" title="Insert link chain">🔗</span>
+            </div>
+          </div>
+
+          <!-- Live Preview Iframe Container -->
+          <div class="iframe-container">
+            <iframe 
+              #previewIframe
+              id="preview-iframe"
+              class="preview-iframe"
+            ></iframe>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- SLIDING ATS OPTIMIZER DRAWER OVERLAY -->
+  <div *ngIf="showAtsDrawer()" class="ats-drawer-backdrop no-print" (click)="closeAtsDrawer()">
+    <div class="ats-drawer glass-panel" (click)="$event.stopPropagation()">
+      <div class="drawer-header">
+        <h3><i class="fa-solid fa-gauge-high text-pink"></i> ATS Match Optimizer</h3>
+        <button class="close-btn" (click)="closeAtsDrawer()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      
+      <div class="drawer-body">
+        <p class="drawer-intro">
+          Analyze and grade your resume directly against applicant tracking system formatting rules, identify missing keywords, and automatically inject optimized descriptions.
+        </p>
+
+        <!-- Job Description Input Area -->
+        <div class="jd-section">
+          <label class="form-label">Job Details Source</label>
+          <div class="drawer-tabs">
+            <button class="drawer-tab-link" [class.active]="atsSourceTab() === 'text'" (click)="atsSourceTab.set('text')">
+              <i class="fa-solid fa-file-text"></i> Paste JD Text
+            </button>
+            <button class="drawer-tab-link" [class.active]="atsSourceTab() === 'url'" (click)="atsSourceTab.set('url')">
+              <i class="fa-solid fa-globe"></i> Scrape from Job URL
+            </button>
+          </div>
+
+          <!-- Tab Content 1: JD Text Area -->
+          <div *ngIf="atsSourceTab() === 'text'" class="tab-pane-content">
+            <textarea 
+              class="form-control drawer-jd-textarea" 
+              [(ngModel)]="jdInput"
+              placeholder="Paste target job description to match keywords..."
+              rows="5"
+            ></textarea>
+          </div>
+
+          <!-- Tab Content 2: URL Scraping -->
+          <div *ngIf="atsSourceTab() === 'url'" class="tab-pane-content">
+            <div class="url-input-group">
+              <input 
+                type="text" 
+                class="form-control" 
+                [(ngModel)]="jdUrlInput" 
+                placeholder="https://www.linkedin.com/jobs/view/..."
+              >
+              <button 
+                class="btn btn-secondary fetch-url-btn" 
+                (click)="fetchScrapedJd(false)"
+                [disabled]="scrapingJd()"
+              >
+                <span *ngIf="scrapingJd()"><i class="fa-solid fa-circle-notch fa-spin"></i> Scraping...</span>
+                <span *ngIf="!scrapingJd()"><i class="fa-solid fa-cloud-arrow-down"></i> Scrape Link</span>
+              </button>
+            </div>
+            <p class="help-text-small">Enter job listings from LinkedIn, Indeed, etc. We will dynamically load and parse the post requirements.</p>
+          </div>
+          
+          <button 
+            class="btn btn-primary run-ats-btn" 
+            (click)="runAtsDiagnostic()"
+            [disabled]="runningAts()"
+            style="margin-top: 0.5rem;"
+          >
+            <span *ngIf="runningAts()"><i class="fa-solid fa-circle-notch fa-spin"></i> Analyzing Content...</span>
+            <span *ngIf="!runningAts()"><i class="fa-solid fa-wand-magic-sparkles"></i> Run ATS Diagnostic</span>
+          </button>
+        </div>
+
+        <!-- Scanning Indicator -->
+        <div *ngIf="runningAts()" class="diagnostic-loader glass-panel">
+          <div class="scanner-bar"></div>
+          <i class="fa-solid fa-microscope text-purple spinner"></i>
+          <h4>Scanning text nodes...</h4>
+          <p>Analyzing phrasing structures and cross-referencing keywords.</p>
+        </div>
+
+        <div *ngIf="atsError()" class="alert-error-banner animate-fade-in">
+          <i class="fa-solid fa-circle-exclamation"></i> {{ atsError() }}
+        </div>
+
+        <!-- Results Dashboard -->
+        <div *ngIf="atsResult() && !runningAts()" class="ats-drawer-results animate-fade-in">
+          <!-- Circular Score ring -->
+          <div class="drawer-score-panel">
+            <div class="score-circle-wrapper">
+              <div class="score-circle" [ngClass]="getScoreColorClass(atsResult().atsScore)">
+                <span class="score-number">{{ atsResult().atsScore }}</span>
+                <span class="score-total">/100</span>
+              </div>
+            </div>
+            <div class="score-verdict" [ngClass]="getScoreColorClass(atsResult().atsScore)">
+              {{ atsResult().atsScore >= 80 ? 'Excellent Match!' : (atsResult().atsScore >= 50 ? 'Needs Improvement' : 'Critical Issues Found') }}
+            </div>
+          </div>
+
+          <!-- Compliance Checklist -->
+          <div class="drawer-section">
+            <h4>ATS Compliance Checklist</h4>
+            <div class="checklist-items">
+              <div *ngFor="let check of atsResult().checkpoints" class="checklist-item">
+                <i class="fa-solid" [ngClass]="{
+                  'fa-circle-check text-green': check.passed,
+                  'fa-circle-xmark text-red': !check.passed
+                }"></i>
+                <div class="check-info">
+                  <span class="check-name" [class.line-through]="!check.passed">{{ check.name }}</span>
+                  <span class="check-details">{{ check.details }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Keywords analysis -->
+          <div class="drawer-section">
+            <h4>Keyword & Skill Density</h4>
+            <div class="keywords-list">
+              <div *ngFor="let match of atsResult().keywordMatches" class="keyword-tag-wrapper" [class.missing]="!match.found">
+                <div class="keyword-tag">
+                  <i class="fa-solid" [ngClass]="match.found ? 'fa-check text-green' : 'fa-xmark text-red'"></i>
+                  <span class="keyword-name">{{ match.keyword }}</span>
+                </div>
+                <div *ngIf="!match.found && match.suggestion" class="keyword-suggestion-tooltip">
+                  <strong>Tip:</strong> {{ match.suggestion }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Bullet Point Rephrase Suggestions with Apply button -->
+          <div class="drawer-section">
+            <h4>AI Bullet Point Optimizer</h4>
+            <p class="section-desc">Instantly apply high-scoring achievement descriptions directly to your resume:</p>
+            <div class="optimizer-items">
+              <div *ngFor="let suggest of atsResult().rephrasingSuggestions; let i = index" class="optimizer-item">
+                <div class="optimizer-comparison">
+                  <div class="compare-block original">
+                    <span class="block-label">Current Text</span>
+                    <p>{{ suggest.originalText }}</p>
+                  </div>
+                  <div class="compare-block improved">
+                    <span class="block-label">Optimized Text</span>
+                    <p>{{ suggest.improvedText }}</p>
+                  </div>
+                  <div class="compare-reason">
+                    <strong>Why:</strong> {{ suggest.reason }}
+                  </div>
+                  <button class="btn btn-primary btn-small apply-rephrase-btn" (click)="applyRephrasing(suggest.originalText, suggest.improvedText)">
+                    <i class="fa-solid fa-arrow-up-from-bracket"></i> Apply to Resume
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- DYNAMIC AUTO-TAILOR MODAL -->
+  <div *ngIf="showTailorModal()" class="tailor-modal-backdrop no-print" (click)="closeTailorModal()">
+    <div class="tailor-modal-card glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-wand-magic-sparkles text-pink"></i> Auto-Tailor Resume to JD</h3>
+        <button class="close-btn" (click)="closeTailorModal()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-intro">
+          Our AI engine will analyze this job description and rewrite your summary, experience bullet points, and skills tags to align with the core criteria.
+        </p>
+
+        <!-- Source Switcher Tab -->
+        <div class="drawer-tabs" style="margin-bottom: 1rem;">
+          <button class="drawer-tab-link" [class.active]="atsSourceTab() === 'text'" (click)="atsSourceTab.set('text')">
+            <i class="fa-solid fa-file-text"></i> Paste Job Description
+          </button>
+          <button class="drawer-tab-link" [class.active]="atsSourceTab() === 'url'" (click)="atsSourceTab.set('url')">
+            <i class="fa-solid fa-globe"></i> Scrape from Job URL
+          </button>
+        </div>
+
+        <!-- Tab Panel 1: Paste Text -->
+        <div *ngIf="atsSourceTab() === 'text'" class="tab-pane-content">
+          <div class="form-group">
+            <label class="form-label">Job Description Text</label>
+            <textarea 
+              class="form-control" 
+              [(ngModel)]="jdInput"
+              placeholder="Paste details, requirements, and responsibilities here..."
+              rows="6"
+              [disabled]="tailoringResume()"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Tab Panel 2: Paste URL -->
+        <div *ngIf="atsSourceTab() === 'url'" class="tab-pane-content">
+          <div class="form-group">
+            <label class="form-label">Paste Job Post URL</label>
+            <div class="url-input-group">
+              <input 
+                type="text" 
+                class="form-control" 
+                [(ngModel)]="jdUrlInput" 
+                placeholder="https://www.linkedin.com/jobs/view/..."
+                [disabled]="scrapingJd() || tailoringResume()"
+              >
+              <button 
+                class="btn btn-secondary fetch-url-btn" 
+                (click)="fetchScrapedJd(true)"
+                [disabled]="scrapingJd() || tailoringResume()"
+              >
+                <span *ngIf="scrapingJd()"><i class="fa-solid fa-circle-notch fa-spin"></i> Scraping...</span>
+                <span *ngIf="!scrapingJd()"><i class="fa-solid fa-cloud-arrow-down"></i> Scrape</span>
+              </button>
+            </div>
+            <p class="help-text-small" style="margin-top:0.4rem;">Supports LinkedIn, Indeed, and major listing pages.</p>
+          </div>
+        </div>
+
+        <!-- Tailoring loader -->
+        <div *ngIf="tailoringResume()" class="tailor-progress-banner glass-panel">
+          <div class="scanner-bar"></div>
+          <i class="fa-solid fa-wand-magic-sparkles text-purple spinner"></i>
+          <h4>Rewriting & Tailoring Resume...</h4>
+          <p>AI is restructuring experience bullets, adjusting career highlights, and matching skills keywords. This takes about 10-12 seconds.</p>
+        </div>
+      </div>
+
+      <div class="modal-footer" *ngIf="!tailoringResume()">
+        <button class="btn btn-secondary" (click)="closeTailorModal()">Cancel</button>
+        <button 
+          class="btn btn-primary" 
+          (click)="autoTailorResume()"
+          [disabled]="!jdInput().trim()"
+          style="background: var(--gradient-secondary);"
+        >
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Tailor & Align My Resume
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
